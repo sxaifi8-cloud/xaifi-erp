@@ -1,6 +1,15 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import {
+  Store,
+  ShoppingCart,
+  Truck,
+  Sparkles,
+  TrendingUp,
+  Package,
+  Wallet,
+} from "lucide-react";
 
 interface SaleMetricRow {
   total: number;
@@ -163,93 +172,13 @@ async function DashboardOverviewGrid() {
       ? Number(todaySalesList[todaySalesList.length - 2].total || 0)
       : yesterdaySalesTotal;
 
-  const kpiCards = [
-    {
-      label: "Gross Sales",
-      value: grossSales.toFixed(2),
-      sub: "Total POS invoices",
-      tone: "text-slate-900",
-    },
-    {
-      label: "Sales Returns",
-      value: salesReturns.toFixed(2),
-      sub: "Restocked returns",
-      tone: "text-amber-700",
-    },
-    {
-      label: "Discounts Given",
-      value: totalDiscounts.toFixed(2),
-      sub: "Invoice discounts",
-      tone: "text-slate-700",
-    },
-    {
-      label: "Net Sales",
-      value: netSales.toFixed(2),
-      sub: "Sales − Returns − Disc",
-      tone: "text-emerald-700",
-    },
-    {
-      label: "Purchases",
-      value: grossPurchases.toFixed(2),
-      sub: "Supplier stock bills",
-      tone: "text-slate-900",
-    },
-    {
-      label: "Purchase Returns",
-      value: purchaseReturns.toFixed(2),
-      sub: "Returned to supplier",
-      tone: "text-amber-700",
-    },
-    {
-      label: "Net Purchases",
-      value: netPurchases.toFixed(2),
-      sub: "Purchases − Returns",
-      tone: "text-blue-700",
-    },
-    {
-      label: "Inventory Stock Value",
-      value: inventoryValue.toFixed(2),
-      sub: `${products.length} catalog items`,
-      tone: "text-slate-900",
-    },
-    {
-      label: "Low Stock",
-      value: lowStockValue.toFixed(2),
-      sub: `${lowStockItems.length} item(s) at/below alert`,
-      tone: "text-amber-700",
-    },
-    {
-      label: "Near Expiry (30d)",
-      value: nearExpiryValue.toFixed(2),
-      sub: `${nearExpiryItems.length} item(s) expiring soon`,
-      tone: "text-rose-700",
-    },
-    {
-      label: "Expenses",
-      value: totalExpenses.toFixed(2),
-      sub: "Operating & payroll",
-      tone: "text-rose-700",
-    },
-    {
-      label: "Cash In",
-      value: cashIn.toFixed(2),
-      sub: "Collected from sales",
-      tone: "text-emerald-700",
-    },
-    {
-      label: "Cash Out",
-      value: cashOut.toFixed(2),
-      sub: "Purchases + Expenses",
-      tone: "text-rose-700",
-    },
-  ];
-
   const daySalesCards = [
     {
       label: "Today's Sale",
       value: todaySaleTotal.toFixed(2),
       sub: `${todaySalesList.length} sale(s) today`,
-      tone: "text-emerald-700",
+      valueTone: "text-emerald-700",
+      borderTone: "border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-white",
     },
     {
       label: "Previous Sale",
@@ -258,19 +187,116 @@ async function DashboardOverviewGrid() {
         todaySalesList.length > 1
           ? "Prior sale today"
           : "Previous day's sales",
-      tone: "text-slate-900",
+      valueTone: "text-indigo-900",
+      borderTone: "border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white",
     },
     {
       label: "Start Sale of the Day",
       value: startSaleOfDay.toFixed(2),
       sub: "First sale recorded today",
-      tone: "text-blue-700",
+      valueTone: "text-cyan-800",
+      borderTone: "border-cyan-200 bg-gradient-to-br from-cyan-50/70 to-white",
     },
     {
       label: "Closing Sale of the Day",
       value: closingSaleOfDay.toFixed(2),
       sub: "Latest sale recorded today",
+      valueTone: "text-slate-900",
+      borderTone: "border-slate-200 bg-white",
+    },
+  ];
+
+  const kpiCards = [
+    {
+      label: "Gross Sales",
+      value: grossSales.toFixed(2),
+      sub: "Total POS & storefront invoices",
+      tone: "text-indigo-900",
+      accent: "border-l-4 border-l-indigo-600",
+    },
+    {
+      label: "Sales Returns",
+      value: salesReturns.toFixed(2),
+      sub: "Restocked returns",
+      tone: "text-amber-700",
+      accent: "border-l-4 border-l-amber-500",
+    },
+    {
+      label: "Discounts Given",
+      value: totalDiscounts.toFixed(2),
+      sub: "Invoice & promo discounts",
+      tone: "text-cyan-800",
+      accent: "border-l-4 border-l-cyan-500",
+    },
+    {
+      label: "Net Sales",
+      value: netSales.toFixed(2),
+      sub: "Sales − Returns − Disc",
+      tone: "text-emerald-700",
+      accent: "border-l-4 border-l-emerald-600",
+    },
+    {
+      label: "Purchases",
+      value: grossPurchases.toFixed(2),
+      sub: "Supplier stock bills",
       tone: "text-slate-900",
+      accent: "border-l-4 border-l-slate-700",
+    },
+    {
+      label: "Purchase Returns",
+      value: purchaseReturns.toFixed(2),
+      sub: "Returned to supplier",
+      tone: "text-amber-700",
+      accent: "border-l-4 border-l-amber-500",
+    },
+    {
+      label: "Net Purchases",
+      value: netPurchases.toFixed(2),
+      sub: "Purchases − Returns",
+      tone: "text-indigo-700",
+      accent: "border-l-4 border-l-indigo-500",
+    },
+    {
+      label: "Inventory Stock Value",
+      value: inventoryValue.toFixed(2),
+      sub: `${products.length} catalog items`,
+      tone: "text-slate-900",
+      accent: "border-l-4 border-l-cyan-600",
+    },
+    {
+      label: "Low Stock",
+      value: lowStockValue.toFixed(2),
+      sub: `${lowStockItems.length} item(s) at/below alert`,
+      tone: "text-amber-700",
+      accent: "border-l-4 border-l-amber-500",
+    },
+    {
+      label: "Near Expiry (30d)",
+      value: nearExpiryValue.toFixed(2),
+      sub: `${nearExpiryItems.length} item(s) expiring soon`,
+      tone: "text-rose-700",
+      accent: "border-l-4 border-l-rose-500",
+    },
+    {
+      label: "Expenses",
+      value: totalExpenses.toFixed(2),
+      sub: "Operating & payroll",
+      tone: "text-rose-700",
+      accent: "border-l-4 border-l-rose-500",
+    },
+    {
+      label: "Cash In",
+      value: cashIn.toFixed(2),
+      sub: "Collected from sales",
+      tone: "text-emerald-700",
+      accent: "border-l-4 border-l-emerald-600",
+    },
+    {
+      label: "Cash Out",
+      value: cashOut.toFixed(2),
+      sub: "Purchases + Expenses",
+      tone: "text-rose-700",
+      accent: "border-l-4 border-l-rose-600",
     },
   ];
 
@@ -279,12 +305,13 @@ async function DashboardOverviewGrid() {
       {/* Daily Sales Session Strip */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">
-            Daily Sales Session ({todayStr})
+          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-indigo-900">
+            <TrendingUp className="h-4 w-4 text-indigo-600" />
+            <span>Daily Sales Session ({todayStr})</span>
           </h2>
           <Link
             href="/sales"
-            className="text-xs font-semibold text-slate-700 hover:underline"
+            className="text-xs font-bold text-indigo-600 hover:underline"
           >
             View Sales Log →
           </Link>
@@ -293,12 +320,12 @@ async function DashboardOverviewGrid() {
           {daySalesCards.map((card) => (
             <div
               key={card.label}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+              className={`rounded-2xl border p-4 shadow-2xs ${card.borderTone}`}
             >
-              <p className="text-xs font-semibold uppercase text-slate-500">
+              <p className="text-xs font-semibold uppercase text-slate-600">
                 {card.label}
               </p>
-              <p className={`mt-1.5 text-2xl font-bold ${card.tone}`}>
+              <p className={`mt-1.5 text-2xl font-extrabold ${card.valueTone}`}>
                 {card.value}
               </p>
               <p className="mt-1 text-xs text-slate-500">{card.sub}</p>
@@ -309,19 +336,28 @@ async function DashboardOverviewGrid() {
 
       {/* Full Operations, Inventory & Cash Grid */}
       <div className="space-y-2.5">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">
-          Operations, Stock & Cash Summary
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-indigo-900">
+            <Wallet className="h-4 w-4 text-cyan-600" />
+            <span>Operations, Stock & Cash Summary</span>
+          </h2>
+          <Link
+            href="/reports"
+            className="text-xs font-bold text-cyan-700 hover:underline"
+          >
+            Financial Reports →
+          </Link>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {kpiCards.map((card) => (
             <div
               key={card.label}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+              className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs ${card.accent}`}
             >
               <p className="text-xs font-semibold uppercase text-slate-500">
                 {card.label}
               </p>
-              <p className={`mt-1.5 text-xl font-bold ${card.tone}`}>
+              <p className={`mt-1.5 text-xl font-extrabold ${card.tone}`}>
                 {card.value}
               </p>
               <p className="mt-1 text-xs text-slate-500">{card.sub}</p>
@@ -339,7 +375,7 @@ function DashboardSkeleton() {
       {Array.from({ length: 8 }).map((_, idx) => (
         <div
           key={idx}
-          className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+          className="h-28 animate-pulse rounded-2xl border border-indigo-100 bg-white p-4"
         />
       ))}
     </div>
@@ -349,29 +385,76 @@ function DashboardSkeleton() {
 export default function DashboardPage() {
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Branded Hero Header */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-950 via-indigo-900 to-cyan-900 p-5 text-white shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Dashboard
+          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-400/20 px-2.5 py-0.5 text-[11px] font-bold text-cyan-200">
+            <Sparkles className="h-3 w-3" />
+            Xaifi ERP · Powered by Xaifi Digital Marketing Agency
+          </span>
+          <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white">
+            Command Dashboard
           </h1>
-          <p className="text-sm text-slate-500">
-            Sales, returns, purchases, stock alerts, expenses, cash flow & daily shift sales
+          <p className="mt-0.5 text-xs text-indigo-100/90 sm:text-sm">
+            Live daily shift sales, stock health, expenses, cash flow & multi-channel ordering
           </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/purchases"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            href="/store"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/40 bg-cyan-500/20 px-3.5 py-2.5 text-xs font-bold text-cyan-100 transition hover:bg-cyan-500/30"
           >
-            + Purchase Bill
+            <Store className="h-4 w-4" />
+            <span>Storefront</span>
+          </Link>
+          <Link
+            href="/purchases"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-white/20"
+          >
+            <Truck className="h-4 w-4" />
+            <span>+ Purchase</span>
           </Link>
           <Link
             href="/pos"
-            className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-xs transition hover:bg-emerald-400"
           >
-            New POS Sale
+            <ShoppingCart className="h-4 w-4" />
+            <span>New POS Sale</span>
           </Link>
         </div>
+      </div>
+
+      {/* Branded Quick Module Strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <Link
+          href="/pos"
+          className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-bold text-indigo-950 hover:bg-indigo-100/80"
+        >
+          <span>Counter POS</span>
+          <ShoppingCart className="h-4 w-4 text-indigo-600" />
+        </Link>
+        <Link
+          href="/store"
+          className="flex items-center justify-between rounded-xl border border-cyan-200 bg-cyan-50/70 px-3.5 py-2.5 text-xs font-bold text-cyan-950 hover:bg-cyan-100/80"
+        >
+          <span>B2B Storefront</span>
+          <Store className="h-4 w-4 text-cyan-700" />
+        </Link>
+        <Link
+          href="/inventory"
+          className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-bold text-emerald-950 hover:bg-emerald-100/80"
+        >
+          <span>Inventory Stock</span>
+          <Package className="h-4 w-4 text-emerald-700" />
+        </Link>
+        <Link
+          href="/store/manage"
+          className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+        >
+          <span>Promos & Categories</span>
+          <Sparkles className="h-4 w-4 text-indigo-600" />
+        </Link>
       </div>
 
       <Suspense fallback={<DashboardSkeleton />}>
