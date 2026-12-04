@@ -23,7 +23,7 @@ const STAFF_ROLES = new Set([
   "rider",
 ]);
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith("/store") || pathname.startsWith("/login")) {
