@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import StorefrontPage from "./store/page";
 import {
@@ -55,6 +56,7 @@ interface SalaryMetricRow {
 }
 
 async function DashboardOverviewGrid() {
+  await connection();
   const supabase = await createClient();
 
   const [salesRes, purchasesRes, productsRes, expensesRes, salariesRes] =
@@ -122,7 +124,7 @@ async function DashboardOverviewGrid() {
   );
 
   const now = new Date();
-  const thirtyDaysLater = new Date();
+  const thirtyDaysLater = new Date(now);
   thirtyDaysLater.setDate(now.getDate() + 30);
 
   const nearExpiryItems = products.filter((p) => {
@@ -487,6 +489,7 @@ function HomeFallback() {
 }
 
 async function ResolvedHome() {
+  await connection();
   const supabase = await createClient();
   const {
     data: { user },
