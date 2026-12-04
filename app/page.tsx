@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import StorefrontPage from "./store/page";
 import {
   Store,
   ShoppingCart,
@@ -10,6 +11,16 @@ import {
   Package,
   Wallet,
 } from "lucide-react";
+
+const STAFF_ROLES = new Set([
+  "admin",
+  "owner",
+  "manager",
+  "staff",
+  "cashier",
+  "order_booker",
+  "rider",
+]);
 
 interface SaleMetricRow {
   total: number;
@@ -178,7 +189,8 @@ async function DashboardOverviewGrid() {
       value: todaySaleTotal.toFixed(2),
       sub: `${todaySalesList.length} sale(s) today`,
       valueTone: "text-emerald-700",
-      borderTone: "border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-white",
+      borderTone:
+        "border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-white",
     },
     {
       label: "Previous Sale",
@@ -188,7 +200,8 @@ async function DashboardOverviewGrid() {
           ? "Prior sale today"
           : "Previous day's sales",
       valueTone: "text-indigo-900",
-      borderTone: "border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white",
+      borderTone:
+        "border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white",
     },
     {
       label: "Start Sale of the Day",
@@ -382,7 +395,7 @@ function DashboardSkeleton() {
   );
 }
 
-export default function DashboardPage() {
+function StaffDashboardContent() {
   return (
     <div className="space-y-6">
       {/* Branded Hero Header */}
@@ -461,5 +474,49 @@ export default function DashboardPage() {
         <DashboardOverviewGrid />
       </Suspense>
     </div>
+  );
+}
+
+function HomeFallback() {
+  return (
+    <div className="space-y-4 p-4">
+      <div className="h-28 animate-pulse rounded-2xl bg-slate-200/70" />
+      <div className="h-64 animate-pulse rounded-2xl bg-slate-200/50" />
+    </div>
+  );
+}
+
+async function ResolvedHome() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return <StorefrontPage />;
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .or(
+      `id.eq.${user.id},email.ilike.${user.email ?? "unknown@example.com"}`
+    )
+    .maybeSingle();
+
+  const role = (profile?.role || "customer").toLowerCase();
+
+  if (STAFF_ROLES.has(role)) {
+    return <StaffDashboardContent />;
+  }
+
+  return <StorefrontPage />;
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<HomeFallback />}>
+      <ResolvedHome />
+    </Suspense>
   );
 }

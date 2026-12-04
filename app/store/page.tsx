@@ -19,6 +19,7 @@ import {
   Phone,
   ArrowRight,
   Percent,
+  MapPin,
 } from "lucide-react";
 
 interface Product {
@@ -65,10 +66,15 @@ interface StoreCartLine {
   product: Product;
   mode: "case" | "piece";
   modeLabel: string;
-  baseMultiplier: number; // base stock units per 1 case or 1 piece
+  baseMultiplier: number;
   qty: number;
   unitCost: number;
   unitPrice: number;
+}
+
+interface StoreSettings {
+  helpline_number: string | null;
+  helpline_label: string | null;
 }
 
 const DEFAULT_PROMOS: PromotionItem[] = [
@@ -114,6 +120,10 @@ export default function StorefrontPage() {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [promotions, setPromotions] = useState<PromotionItem[]>(DEFAULT_PROMOS);
   const [customers, setCustomers] = useState<Party[]>([]);
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>({
+    helpline_number: null,
+    helpline_label: "Order & Support Helpline",
+  });
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<
@@ -131,21 +141,36 @@ export default function StorefrontPage() {
   const [selectedPartyId, setSelectedPartyId] = useState<string>("");
   const [customerName, setCustomerName] = useState("Shopkeeper / Walk-in");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryZone, setDeliveryZone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [orderSource, setOrderSource] = useState<"storefront" | "order_booker">(
+    "storefront"
+  );
   const [orderSuccessNo, setOrderSuccessNo] = useState<string | null>(null);
   const [placingOrder, setPlacingOrder] = useState(false);
 
   const loadStoreData = useCallback(async () => {
     setLoading(true);
-    const [prodRes, partyRes, catRes, promoRes] = await Promise.all([
-      supabase.from("products").select("*").order("name", { ascending: true }),
-      supabase
-        .from("parties")
-        .select("id, name, phone, current_balance")
-        .eq("party_type", "customer")
-        .order("name", { ascending: true }),
-      supabase.from("categories").select("*").order("name", { ascending: true }),
-      supabase.from("promotions").select("*").eq("is_active", true),
-    ]);
+    const [prodRes, partyRes, catRes, promoRes, settingsRes] =
+      await Promise.all([
+        supabase.from("products").select("*").order("name", { ascending: true }),
+        supabase
+          .from("parties")
+          .select("id, name, phone, current_balance")
+          .eq("party_type", "customer")
+          .order("name", { ascending: true }),
+        supabase
+          .from("categories")
+          .select("*")
+          .eq("is_active", true)
+          .order("name", { ascending: true }),
+        supabase.from("promotions").select("*").eq("is_active", true),
+        supabase
+          .from("store_settings")
+          .select("helpline_number, helpline_label")
+          .eq("id", "default")
+          .maybeSingle(),
+      ]);
 
     const loadedProds = (prodRes.data as Product[]) ?? [];
     setProducts(loadedProds);
@@ -164,6 +189,14 @@ export default function StorefrontPage() {
       setPromotions(promoRes.data as PromotionItem[]);
     } else {
       setPromotions(DEFAULT_PROMOS);
+    }
+
+    if (!settingsRes.error && settingsRes.data) {
+      setStoreSettings({
+        helpline_number: settingsRes.data.helpline_number ?? null,
+        helpline_label:
+          settingsRes.data.helpline_label ?? "Order & Support Helpline",
+      });
     }
 
     setLoading(false);
@@ -327,7 +360,11 @@ export default function StorefrontPage() {
         customer_id: selectedPartyId || null,
         customer_name: customerName.trim() || "Shopkeeper / Walk-in",
         customer_phone: customerPhone.trim() || null,
-        operator_name: "Storefront Order",
+        operator_name:
+          orderSource === "order_booker" ? "Order Booker" : "Storefront Order",
+        order_source: orderSource,
+        delivery_zone: deliveryZone.trim() || null,
+        delivery_address: deliveryAddress.trim() || null,
         transaction_type: "sale",
         subtotal: rawSubtotal,
         discount: Number(promoSavings.toFixed(2)),
@@ -338,7 +375,7 @@ export default function StorefrontPage() {
         notes:
           appliedPromos.length > 0
             ? `Promos applied: ${appliedPromos.map((p) => p.title).join(", ")}`
-            : "B2B Storefront Order",
+            : `${orderSource === "order_booker" ? "Order Booking" : "Storefront"} Order`,
       })
       .select()
       .single();
@@ -453,7 +490,7 @@ export default function StorefrontPage() {
             <div>
               <p className="font-bold">Order Confirmed ({orderSuccessNo})</p>
               <p className="text-[11px] text-emerald-800">
-                Sent to Sales & Inventory. Stock updated automatically.
+                Queued for dispatch in Sales & Delivery pipeline.
               </p>
             </div>
           </div>
@@ -467,14 +504,14 @@ export default function StorefrontPage() {
         </div>
       )}
 
-      {/* Quick Action Pills: Orders, Flash Sale, New Arrivals */}
+      {/* Quick Action Pills: Orders, Flash Sale, All Items */}
       <div className="grid grid-cols-3 gap-2">
         <Link
           href="/sales"
           className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs hover:bg-slate-50"
         >
           <Layers className="h-3.5 w-3.5 text-blue-600" />
-          <span>Orders</span>
+          <span>Orders & Delivery</span>
         </Link>
         <button
           type="button"
@@ -498,18 +535,20 @@ export default function StorefrontPage() {
         </button>
       </div>
 
-      {/* Helpline Strip */}
-      <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2.5 text-white shadow-2xs">
-        <div className="flex items-center gap-2">
-          <PhoneCall className="h-4 w-4 text-amber-300" />
-          <span className="text-[11px] font-extrabold uppercase tracking-wide">
-            Order & Support Helpline
+      {/* Dynamic Helpline Strip (Only shown when configured in store_settings) */}
+      {storeSettings.helpline_number && (
+        <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2.5 text-white shadow-2xs">
+          <div className="flex items-center gap-2">
+            <PhoneCall className="h-4 w-4 text-amber-300" />
+            <span className="text-[11px] font-extrabold uppercase tracking-wide">
+              {storeSettings.helpline_label || "Order & Support Helpline"}
+            </span>
+          </div>
+          <span className="font-mono text-xs font-extrabold sm:text-sm">
+            {storeSettings.helpline_number}
           </span>
         </div>
-        <span className="font-mono text-xs font-extrabold sm:text-sm">
-          0335-8758754
-        </span>
-      </div>
+      )}
 
       {/* TAB: OFFERS & PROMOS */}
       {activeTab === "offers" && (
@@ -566,7 +605,7 @@ export default function StorefrontPage() {
         </div>
       )}
 
-      {/* TAB: CART SCREEN (Promo Savings, Case/Piece Summary & Confirm Order) */}
+      {/* TAB: CART SCREEN */}
       {activeTab === "cart" && (
         <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -588,7 +627,6 @@ export default function StorefrontPage() {
             </button>
           </div>
 
-          {/* Applied Promos Banner */}
           {appliedPromos.length > 0 && (
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs">
               <div className="flex items-center gap-2">
@@ -609,61 +647,119 @@ export default function StorefrontPage() {
             </div>
           )}
 
-          {/* Customer / Shopkeeper Details */}
-          <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-slate-500">
-                Saved Party
-              </label>
-              <select
-                value={selectedPartyId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setSelectedPartyId(id);
-                  const found = customers.find((c) => c.id === id);
-                  if (found) {
-                    setCustomerName(found.name);
-                    setCustomerPhone(found.phone ?? "");
-                  }
-                }}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
-              >
-                <option value="">-- Walk-in Shop --</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+          {/* Order Source & Customer / Delivery Details */}
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase text-slate-500">
+                Order Channel
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setOrderSource("storefront")}
+                  className={`rounded-md px-2.5 py-1 ${
+                    orderSource === "storefront"
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-600"
+                  }`}
+                >
+                  Direct Storefront
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderSource("order_booker")}
+                  className={`rounded-md px-2.5 py-1 ${
+                    orderSource === "order_booker"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600"
+                  }`}
+                >
+                  Order Booker
+                </button>
+              </div>
             </div>
 
-            <div>
-              <label className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                <User className="h-3 w-3" /> Shop / Customer Name
-              </label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
-              />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500">
+                  Saved Party
+                </label>
+                <select
+                  value={selectedPartyId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedPartyId(id);
+                    const found = customers.find((c) => c.id === id);
+                    if (found) {
+                      setCustomerName(found.name);
+                      setCustomerPhone(found.phone ?? "");
+                    }
+                  }}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                >
+                  <option value="">-- Walk-in Shop --</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                  <User className="h-3 w-3" /> Shop / Customer Name
+                </label>
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                  <Phone className="h-3 w-3" /> Phone Number
+                </label>
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Contact phone"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
+                />
+              </div>
             </div>
 
-            <div>
-              <label className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                <Phone className="h-3 w-3" /> Phone Number
-              </label>
-              <input
-                type="tel"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="0300-1234567"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
-              />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                  <MapPin className="h-3 w-3" /> Delivery Zone / Area
+                </label>
+                <input
+                  type="text"
+                  value={deliveryZone}
+                  onChange={(e) => setDeliveryZone(e.target.value)}
+                  placeholder="e.g. D Ground, Kohinoor, Madina Town"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500">
+                  Delivery Address
+                </label>
+                <input
+                  type="text"
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="Street / shop / landmark"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Cart Items List */}
           {cart.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400">
               Your order cart is empty. Browse products to add Cases or Pieces.
@@ -733,7 +829,6 @@ export default function StorefrontPage() {
             </div>
           )}
 
-          {/* Sticky / Bottom Blue Checkout Summary */}
           {cart.length > 0 && (
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-blue-600 p-4 text-white">
               <div>
@@ -760,10 +855,9 @@ export default function StorefrontPage() {
         </div>
       )}
 
-      {/* TAB: HOME & CATEGORIES (Brands, Categories & Case/Piece Product Cards) */}
+      {/* TAB: HOME & CATEGORIES */}
       {(activeTab === "home" || activeTab === "categories") && (
         <>
-          {/* Brands Strip */}
           <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-slate-900">Brands</h2>
@@ -798,7 +892,6 @@ export default function StorefrontPage() {
             </div>
           </div>
 
-          {/* Categories Strip */}
           <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-slate-900">
@@ -835,7 +928,6 @@ export default function StorefrontPage() {
             </div>
           </div>
 
-          {/* Product Cards with Case & Piece Steppers + Shopkeeper Margin */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-slate-900">
@@ -915,7 +1007,6 @@ export default function StorefrontPage() {
                         </div>
                       </div>
 
-                      {/* Dual Quantity Steppers: Cases & Piece */}
                       <div className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3">
                         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
                           <div className="flex items-center justify-between gap-1">
@@ -1004,7 +1095,6 @@ export default function StorefrontPage() {
         </>
       )}
 
-      {/* Dismissible Promo Popup Card */}
       {showPromoPopup && promotions.length > 0 && activeTab === "home" && (
         <div className="fixed inset-x-3 bottom-20 z-40 mx-auto max-w-md rounded-2xl border border-blue-400 bg-gradient-to-r from-blue-700 to-indigo-700 p-4 text-white shadow-2xl">
           <div className="flex items-start justify-between gap-2">
@@ -1032,7 +1122,6 @@ export default function StorefrontPage() {
         </div>
       )}
 
-      {/* Storefront Bottom Bar (Home, Categories, Cart, Offers) */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white shadow-lg">
         <div className="mx-auto grid max-w-2xl grid-cols-4">
           <button

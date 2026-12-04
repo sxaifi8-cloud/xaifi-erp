@@ -12,6 +12,7 @@ import {
   Trash2,
   Power,
   Layers,
+  PhoneCall,
 } from "lucide-react";
 
 interface CategoryRow {
@@ -53,6 +54,11 @@ export default function StoreManagePage() {
   const [loading, setLoading] = useState(true);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
+  // 0. Dynamic Storefront Helpline Settings
+  const [helplineLabel, setHelplineLabel] = useState("Order & Support Helpline");
+  const [helplineNumber, setHelplineNumber] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
+
   // 1. Add Category Form State
   const [catName, setCatName] = useState("");
   const [catBrand, setCatBrand] = useState("");
@@ -81,7 +87,7 @@ export default function StoreManagePage() {
 
   const loadManageData = useCallback(async () => {
     setLoading(true);
-    const [catRes, promoRes, prodRes] = await Promise.all([
+    const [catRes, promoRes, prodRes, settingsRes] = await Promise.all([
       supabase.from("categories").select("*").order("name", { ascending: true }),
       supabase
         .from("promotions")
@@ -93,12 +99,24 @@ export default function StoreManagePage() {
           "id, name, category, brand, unit, pack_size, case_qty, cost_price, sale_price, qty_on_hand"
         )
         .order("name", { ascending: true }),
+      supabase
+        .from("store_settings")
+        .select("helpline_number, helpline_label")
+        .eq("id", "default")
+        .maybeSingle(),
     ]);
 
     const loadedCats = (catRes.data as CategoryRow[]) ?? [];
     setCategories(loadedCats);
     setPromotions((promoRes.data as PromotionRow[]) ?? []);
     setProducts((prodRes.data as ProductSummary[]) ?? []);
+
+    if (!settingsRes.error && settingsRes.data) {
+      setHelplineNumber(settingsRes.data.helpline_number ?? "");
+      setHelplineLabel(
+        settingsRes.data.helpline_label ?? "Order & Support Helpline"
+      );
+    }
 
     if (!prodCategory && loadedCats.length > 0) {
       setProdCategory(loadedCats[0].name);
@@ -109,6 +127,26 @@ export default function StoreManagePage() {
   useEffect(() => {
     loadManageData();
   }, [loadManageData]);
+
+  const handleSaveStoreSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    const { error } = await supabase.from("store_settings").upsert({
+      id: "default",
+      helpline_label: helplineLabel.trim() || "Order & Support Helpline",
+      helpline_number: helplineNumber.trim() || null,
+      updated_at: new Date().toISOString(),
+    });
+    setSavingSettings(false);
+
+    if (error) {
+      alert(`Failed to save helpline settings: ${error.message}`);
+      return;
+    }
+
+    setStatusBanner("Storefront helpline settings saved.");
+    await loadManageData();
+  };
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,7 +285,7 @@ export default function StoreManagePage() {
             Storefront & Catalog Setup
           </h1>
           <p className="text-xs text-slate-500 sm:text-sm">
-            Create categories, add products with custom case/pack sizes, and manage promos
+            Manage storefront helpline, create categories, add custom-sized products & promos
           </p>
         </div>
         <Link
@@ -274,6 +312,60 @@ export default function StoreManagePage() {
           </button>
         </div>
       )}
+
+      {/* 0. Dynamic Storefront Helpline Settings */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <PhoneCall className="h-5 w-5 text-cyan-600" />
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Storefront Helpline & Support Settings
+            </h2>
+            <p className="text-xs text-slate-500">
+              Leave phone blank to hide the helpline banner on the storefront
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleSaveStoreSettings}
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end"
+        >
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Banner Label
+            </label>
+            <input
+              type="text"
+              value={helplineLabel}
+              onChange={(e) => setHelplineLabel(e.target.value)}
+              placeholder="Order & Support Helpline"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-cyan-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Helpline Number
+            </label>
+            <input
+              type="text"
+              value={helplineNumber}
+              onChange={(e) => setHelplineNumber(e.target.value)}
+              placeholder="Enter support / order phone"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs focus:border-cyan-600 focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingSettings}
+            className="rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
+          >
+            {savingSettings ? "Saving..." : "Save Helpline"}
+          </button>
+        </form>
+      </div>
 
       {/* Grid: Add Category + Add Promo */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
