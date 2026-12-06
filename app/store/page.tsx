@@ -3,7 +3,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import CircleMarquee, { type MarqueeItem } from "@/components/CircleMarquee";
 import {
@@ -272,6 +272,7 @@ function makeCartLine(
 export default function StorefrontPage() {
   const supabase = useMemo(() => createClient(), []);
   const pathname = usePathname();
+  const router = useRouter();
 
   // /brand/<name> and /category/<name> open this same storefront pre-filtered
   const routeFilter = useMemo(() => {
@@ -1053,9 +1054,27 @@ export default function StorefrontPage() {
       {/* Top Blue Storefront Header + Search */}
       <div className="overflow-hidden rounded-2xl bg-blue-600 text-white shadow-sm">
         <div className="flex items-center gap-2 p-3">
+          {routeFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) router.back();
+                else router.push("/store");
+              }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white hover:bg-blue-800"
+              aria-label="Go back"
+              title="Back"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setActiveTab("home")}
+            onClick={() => {
+              setActiveTab("home");
+              setSearch("");
+              router.push("/store");
+            }}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-800 font-extrabold tracking-tight text-white"
             title="Store Home"
           >
@@ -1907,7 +1926,9 @@ export default function StorefrontPage() {
         <>
           {/* Circular auto-scrolling Brands and Categories (tap to open that page) */}
           <CircleMarquee title="Brands" items={brandItems} />
-          <CircleMarquee title="Categories" items={categoryItems} />
+          <div id="categories-section" className="scroll-mt-4">
+            <CircleMarquee title="Categories" items={categoryItems} />
+          </div>
 
           {/* Promo banner sections with "View all" */}
           {!routeFilter && <PromoSections banners={promoBanners} />}
@@ -2348,18 +2369,31 @@ export default function StorefrontPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white shadow-lg">
         <div className="mx-auto grid max-w-2xl grid-cols-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab("home")}
+          <Link
+            href="/store"
+            onClick={() => {
+              setActiveTab("home");
+              setSearch("");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
             className={`flex flex-col items-center py-2.5 text-[11px] font-bold ${
-              activeTab === "home" ? "text-blue-600" : "text-slate-500"
+              activeTab === "home" && !routeFilter
+                ? "text-blue-600"
+                : "text-slate-500"
             }`}
           >
             <span>Home</span>
-          </button>
+          </Link>
           <button
             type="button"
-            onClick={() => setActiveTab("categories")}
+            onClick={() => {
+              setActiveTab("categories");
+              setTimeout(() => {
+                document
+                  .getElementById("categories-section")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 60);
+            }}
             className={`flex flex-col items-center py-2.5 text-[11px] font-bold ${
               activeTab === "categories" ? "text-blue-600" : "text-slate-500"
             }`}
