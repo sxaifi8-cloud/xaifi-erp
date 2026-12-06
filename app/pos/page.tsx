@@ -1,3 +1,4 @@
+// FILE: pos-page.tsx  ->  save as: app/pos/page.tsx
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import {
   Keyboard,
   FileText,
   Coins,
+  Package,
 } from "lucide-react";
 
 type PrintPaperFormat = "universal" | "58mm" | "half" | "a4";
@@ -43,6 +45,7 @@ interface Product {
   cost_price: number;
   sale_price: number;
   qty_on_hand: number;
+  image_url: string | null;
 }
 
 interface StaffProfile {
@@ -372,6 +375,41 @@ function getPrintPageCss(format: PrintPaperFormat): string {
         }
       `;
   }
+}
+
+function ProductThumb({
+  src,
+  alt,
+  size = "md",
+}: {
+  src?: string | null;
+  alt: string;
+  size?: "sm" | "md" | "lg";
+}) {
+  const [failed, setFailed] = useState(false);
+  const dim =
+    size === "sm" ? "h-8 w-8" : size === "lg" ? "h-14 w-14" : "h-10 w-10";
+
+  if (!src || failed) {
+    return (
+      <div
+        className={`${dim} flex shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-400`}
+      >
+        <Package className="h-4 w-4" />
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={`${dim} shrink-0 rounded-lg border border-slate-200 bg-white object-cover`}
+    />
+  );
 }
 
 export default function PosPage() {
@@ -1320,17 +1358,22 @@ export default function PosPage() {
                           {idx + 1}
                         </td>
                         <td className="border-r border-slate-200 px-3 py-2.5">
-                          <p className="text-xs font-bold text-slate-900">
-                            {p.name}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            {p.barcode ? (
-                              <span className="font-mono text-indigo-700">
-                                {p.barcode} ·{" "}
-                              </span>
-                            ) : null}
-                            {p.category}
-                          </p>
+                          <div className="flex items-center gap-2.5">
+                            <ProductThumb src={p.image_url} alt={p.name} />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900">
+                                {p.name}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-slate-500">
+                                {p.barcode ? (
+                                  <span className="font-mono text-indigo-700">
+                                    {p.barcode} ·{" "}
+                                  </span>
+                                ) : null}
+                                {p.category}
+                              </p>
+                            </div>
+                          </div>
                         </td>
                         <td className="border-r border-slate-200 px-2.5 py-2.5 text-[11px] text-slate-700">
                           <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-medium">
@@ -1519,12 +1562,21 @@ export default function PosPage() {
                           </td>
 
                           <td className="border-r border-lime-100 px-2.5 py-1.5">
-                            <p className="font-semibold text-slate-900">
-                              {item.product.name}
-                            </p>
-                            <p className="text-[10px] text-slate-500">
-                              Stock: {stockImpact} {item.product.unit}
-                            </p>
+                            <div className="flex items-center gap-2">
+                              <ProductThumb
+                                src={item.product.image_url}
+                                alt={item.product.name}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-semibold text-slate-900">
+                                  {item.product.name}
+                                </p>
+                                <p className="text-[10px] text-slate-500">
+                                  Stock: {stockImpact} {item.product.unit}
+                                </p>
+                              </div>
+                            </div>
                           </td>
 
                           <td className="border-r border-lime-100 px-2 py-1.5 text-[11px] font-medium text-lime-900">
@@ -1868,14 +1920,22 @@ export default function PosPage() {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4">
           <div className="w-full max-w-md space-y-3 rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Select Pack / Weight — {variantModalProd.name}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Use <strong>↑ / ↓</strong> & <strong>Enter</strong> · Stock:{" "}
-                  {Number(variantModalProd.qty_on_hand)} {variantModalProd.unit}
-                </p>
+              <div className="flex items-center gap-3">
+                <ProductThumb
+                  src={variantModalProd.image_url}
+                  alt={variantModalProd.name}
+                  size="lg"
+                />
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Select Pack / Weight — {variantModalProd.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Use <strong>↑ / ↓</strong> & <strong>Enter</strong> · Stock:{" "}
+                    {Number(variantModalProd.qty_on_hand)}{" "}
+                    {variantModalProd.unit}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -1928,15 +1988,22 @@ export default function PosPage() {
             className="w-full max-w-md space-y-3 rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Update Existing Stock Prices
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {priceModalProd.name} · Base Unit: {priceModalProd.unit} (
-                  {Number(priceModalProd.qty_on_hand)} {priceModalProd.unit} in
-                  stock)
-                </p>
+              <div className="flex items-center gap-3">
+                <ProductThumb
+                  src={priceModalProd.image_url}
+                  alt={priceModalProd.name}
+                  size="lg"
+                />
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Update Existing Stock Prices
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {priceModalProd.name} · Base Unit: {priceModalProd.unit} (
+                    {Number(priceModalProd.qty_on_hand)} {priceModalProd.unit}{" "}
+                    in stock)
+                  </p>
+                </div>
               </div>
               <button
                 type="button"

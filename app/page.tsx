@@ -1,3 +1,4 @@
+// File: app/page.tsx
 import React, { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -12,6 +13,8 @@ import {
   Package,
   Wallet,
 } from "lucide-react";
+
+const BRAND_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Xaifi ERP";
 
 const STAFF_ROLES = new Set([
   "admin",
@@ -405,13 +408,14 @@ function StaffDashboardContent() {
         <div>
           <span className="inline-flex items-center gap-1 rounded-full bg-cyan-400/20 px-2.5 py-0.5 text-[11px] font-bold text-cyan-200">
             <Sparkles className="h-3 w-3" />
-            Xaifi ERP · Powered by Xaifi Digital Marketing Agency
+            {BRAND_NAME} · Powered by Xaifi Digital Marketing Agency
           </span>
           <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white">
             Command Dashboard
           </h1>
           <p className="mt-0.5 text-xs text-indigo-100/90 sm:text-sm">
-            Live daily shift sales, stock health, expenses, cash flow & multi-channel ordering
+            Live daily shift sales, stock health, expenses, cash flow &
+            multi-channel ordering
           </p>
         </div>
 
@@ -481,9 +485,24 @@ function StaffDashboardContent() {
 
 function HomeFallback() {
   return (
-    <div className="space-y-4 p-4">
-      <div className="h-28 animate-pulse rounded-2xl bg-slate-200/70" />
-      <div className="h-64 animate-pulse rounded-2xl bg-slate-200/50" />
+    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+      <div className="h-44 animate-pulse rounded-3xl border border-slate-200/80 bg-gradient-to-r from-slate-100 via-slate-50 to-slate-100" />
+      <div className="flex gap-2 overflow-hidden">
+        {Array.from({ length: 5 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-9 w-24 shrink-0 animate-pulse rounded-full bg-slate-200/70"
+          />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-64 animate-pulse rounded-2xl border border-slate-200/70 bg-white p-4"
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+// FILE: inventory-page.tsx  ->  save as: app/inventory/page.tsx
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -11,7 +12,10 @@ import {
   AlertTriangle,
   Clock,
   X,
+  Package,
+  ImagePlus,
 } from "lucide-react";
+import { uploadToCloudinary, validateImageFile } from "@/lib/cloudinary";
 
 interface Product {
   id: string;
@@ -25,9 +29,45 @@ interface Product {
   qty_on_hand: number;
   min_stock_alert: number;
   expiry_date: string | null;
+  image_url: string | null;
 }
 
 type FilterTab = "all" | "low_stock" | "near_expiry";
+
+function ProductThumb({
+  src,
+  alt,
+  size = "md",
+}: {
+  src?: string | null;
+  alt: string;
+  size?: "sm" | "md" | "lg";
+}) {
+  const [failed, setFailed] = useState(false);
+  const dim =
+    size === "sm" ? "h-8 w-8" : size === "lg" ? "h-16 w-16" : "h-12 w-12";
+
+  if (!src || failed) {
+    return (
+      <div
+        className={`${dim} flex shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-400`}
+      >
+        <Package className="h-5 w-5" />
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={`${dim} shrink-0 rounded-xl border border-slate-200 bg-white object-cover`}
+    />
+  );
+}
 
 export default function InventoryPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -39,6 +79,35 @@ export default function InventoryPage() {
   // Edit modal state
   const [editing, setEditing] = useState<Product | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [newImageFile, setNewImageFile] = useState<File | null>(null);
+  const [newImagePreview, setNewImagePreview] = useState<string | null>(null);
+
+  const openEdit = (p: Product) => {
+    setEditing({ ...p });
+    setNewImageFile(null);
+    setNewImagePreview(null);
+  };
+
+  const closeEdit = () => {
+    if (newImagePreview) URL.revokeObjectURL(newImagePreview);
+    setEditing(null);
+    setNewImageFile(null);
+    setNewImagePreview(null);
+  };
+
+  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const err = validateImageFile(file);
+    if (err) {
+      alert(err);
+      e.target.value = "";
+      return;
+    }
+    if (newImagePreview) URL.revokeObjectURL(newImagePreview);
+    setNewImageFile(file);
+    setNewImagePreview(URL.createObjectURL(file));
+  };
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -114,9 +183,21 @@ export default function InventoryPage() {
     if (!editing) return;
     setSavingEdit(true);
 
+    let imageUrl = editing.image_url;
+    if (newImageFile) {
+      try {
+        imageUrl = await uploadToCloudinary(newImageFile);
+      } catch (err) {
+        setSavingEdit(false);
+        alert(err instanceof Error ? err.message : "Image upload failed.");
+        return;
+      }
+    }
+
     const { error } = await supabase
       .from("products")
       .update({
+        image_url: imageUrl,
         name: editing.name.trim(),
         sku: editing.sku?.trim() || null,
         barcode: editing.barcode?.trim() || null,
@@ -138,9 +219,11 @@ export default function InventoryPage() {
     }
 
     setProducts((prev) =>
-      prev.map((item) => (item.id === editing.id ? editing : item))
+      prev.map((item) =>
+        item.id === editing.id ? { ...editing, image_url: imageUrl } : item
+      )
     );
-    setEditing(null);
+    closeEdit();
   };
 
   return (
@@ -234,13 +317,18 @@ export default function InventoryPage() {
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="font-semibold text-slate-900">{p.name}</h2>
-                    <p className="text-xs text-slate-500">
-                      {p.category} · {p.sku || "No SKU"}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ProductThumb src={p.image_url} alt={p.name} />
+                    <div className="min-w-0">
+                      <h2 className="font-semibold text-slate-900">
+                        {p.name}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {p.category} · {p.sku || "No SKU"}
+                      </p>
+                    </div>
                   </div>
-                  <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800">
+                  <span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800">
                     {Number(p.qty_on_hand)} {p.unit}
                   </span>
                 </div>
@@ -274,7 +362,7 @@ export default function InventoryPage() {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setEditing({ ...p })}
+                    onClick={() => openEdit(p)}
                     className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
                     aria-label={`Edit ${p.name}`}
                   >
@@ -303,12 +391,33 @@ export default function InventoryPage() {
             className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900">
-                Edit Product
-              </h3>
+              <div className="flex items-center gap-3">
+                <ProductThumb
+                  src={newImagePreview ?? editing.image_url}
+                  alt={editing.name}
+                  size="lg"
+                />
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Edit Product
+                  </h3>
+                  <label className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    {editing.image_url || newImagePreview
+                      ? "Change image"
+                      : "Add image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImagePick}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={closeEdit}
                 className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
@@ -424,7 +533,7 @@ export default function InventoryPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={closeEdit}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
               >
                 Cancel
@@ -434,7 +543,7 @@ export default function InventoryPage() {
                 disabled={savingEdit}
                 className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
               >
-                {savingEdit ? "Updating..." : "Save Changes"}
+                {savingEdit ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </form>

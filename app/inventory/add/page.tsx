@@ -1,10 +1,12 @@
+// FILE: inventory-add-page.tsx  ->  save as: app/inventory/add/page.tsx
 "use client";
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { ArrowLeft, Barcode, Lock, Save } from "lucide-react";
+import { ArrowLeft, Barcode, ImagePlus, Lock, Save, X } from "lucide-react";
+import { uploadToCloudinary, validateImageFile } from "@/lib/cloudinary";
 
 const UNIT_OPTIONS = [
   { value: "pcs", label: "Pieces (pcs)" },
@@ -37,6 +39,9 @@ export default function AddProductPage() {
   const [minStockAlert, setMinStockAlert] = useState("5");
   const [expiryDate, setExpiryDate] = useState("");
 
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -44,6 +49,27 @@ export default function AddProductPage() {
     const rand = Math.floor(100000 + Math.random() * 900000);
     if (!sku) setSku(`SKU-${rand}`);
     setBarcode(`890${rand}12`);
+  };
+
+  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const err = validateImageFile(file);
+    if (err) {
+      setErrorMsg(err);
+      e.target.value = "";
+      return;
+    }
+    setErrorMsg(null);
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const clearImage = () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImageFile(null);
+    setImagePreview(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -56,6 +82,18 @@ export default function AddProductPage() {
     }
 
     setSaving(true);
+
+    let imageUrl: string | null = null;
+    if (imageFile) {
+      try {
+        imageUrl = await uploadToCloudinary(imageFile);
+      } catch (err) {
+        setSaving(false);
+        setErrorMsg(err instanceof Error ? err.message : "Image upload failed.");
+        return;
+      }
+    }
+
     const { error } = await supabase.from("products").insert({
       name: name.trim(),
       brand: brand.trim() || null,
@@ -71,6 +109,7 @@ export default function AddProductPage() {
       qty_on_hand: 0, // Anti-fraud lock: Stock only increases via Purchases
       min_stock_alert: Number(minStockAlert) || 0,
       expiry_date: expiryDate ? expiryDate : null,
+      image_url: imageUrl,
     });
 
     setSaving(false);
@@ -125,6 +164,52 @@ export default function AddProductPage() {
             {errorMsg}
           </div>
         )}
+
+        {/* Product image (hosted on Cloudinary) */}
+        <div>
+          <label className="block text-xs font-medium text-slate-700">
+            Product Image
+          </label>
+          <div className="mt-1 flex items-center gap-3">
+            {imagePreview ? (
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imagePreview}
+                  alt="Selected product"
+                  className="h-20 w-20 rounded-xl border border-slate-200 object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={clearImage}
+                  aria-label="Remove image"
+                  className="absolute -top-2 -right-2 rounded-full border border-slate-300 bg-white p-0.5 text-slate-600 shadow-xs hover:bg-slate-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex h-20 w-20 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-400">
+                <ImagePlus className="h-6 w-6" />
+              </div>
+            )}
+            <div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                <ImagePlus className="h-4 w-4" />
+                {imagePreview ? "Change image" : "Choose image"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImagePick}
+                  className="hidden"
+                />
+              </label>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Optional. JPG, PNG or WebP, up to 5 MB.
+              </p>
+            </div>
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
